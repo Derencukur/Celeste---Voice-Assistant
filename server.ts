@@ -48,6 +48,7 @@ async function startServer() {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
       ok: true,
       hasApiKey: Boolean(getGeminiApiKey()),

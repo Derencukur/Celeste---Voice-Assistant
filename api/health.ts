@@ -10,5 +10,6 @@ export default function handler(_req: IncomingMessage, res: ServerResponse) {
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   res.end(JSON.stringify(payload));
 }

@@ -303,7 +303,9 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
     try {
       let useProxy = false;
       try {
-        const healthRes = await fetch('/api/health');
+        const healthRes = await fetch(`/api/health?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
         if (healthRes.ok) {
           const health = (await healthRes.json()) as {
             liveProxy?: boolean;
