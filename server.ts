@@ -6,14 +6,16 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
 import { buildSystemInstruction } from './api/_lib/celestePrompt.js';
+import { getGeminiApiKey, MISSING_KEY_MESSAGE } from './api/_lib/env.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
+const resolvedApiKey = getGeminiApiKey();
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: resolvedApiKey,
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
@@ -22,7 +24,7 @@ const ai = new GoogleGenAI({
 });
 
 const liveAiBeta = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: resolvedApiKey,
   httpOptions: {
     apiVersion: 'v1beta',
     headers: {
@@ -32,7 +34,7 @@ const liveAiBeta = new GoogleGenAI({
 });
 
 const liveAiAlpha = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: resolvedApiKey,
   httpOptions: {
     apiVersion: 'v1alpha',
     headers: {
@@ -48,14 +50,14 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+      hasApiKey: Boolean(getGeminiApiKey()),
       liveProxy: true,
     });
   });
 
   app.post('/api/live-token', async (req, res) => {
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({ error: 'Gemini API key is not configured on the server.' });
+    if (!getGeminiApiKey()) {
+      res.status(500).json({ error: MISSING_KEY_MESSAGE });
       return;
     }
 
@@ -116,8 +118,8 @@ async function startServer() {
       return;
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({ error: 'Gemini API key is not configured on the server.' });
+    if (!getGeminiApiKey()) {
+      res.status(500).json({ error: MISSING_KEY_MESSAGE });
       return;
     }
 
@@ -169,11 +171,11 @@ async function startServer() {
     const reqUrl = new URL(req.url || '/live', `http://${req.headers.host || 'localhost'}`);
     const preferredLang = reqUrl.searchParams.get('lang') || 'English';
 
-    if (!process.env.GEMINI_API_KEY) {
+    if (!getGeminiApiKey()) {
       clientWs.send(
         JSON.stringify({
           type: 'error',
-          message: 'Gemini API key is not configured in server secrets.',
+          message: MISSING_KEY_MESSAGE,
         })
       );
       clientWs.close();

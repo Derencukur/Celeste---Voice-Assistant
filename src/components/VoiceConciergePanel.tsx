@@ -310,7 +310,9 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
             hasApiKey?: boolean;
           };
           if (health.hasApiKey === false) {
-            setErrorMessage('Gemini API key is not configured on the server.');
+            setErrorMessage(
+              'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Vercel Project Settings → Environment Variables and redeploy.'
+            );
             cleanupSession('error');
             return;
           }

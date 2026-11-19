@@ -1,9 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { getGeminiApiKey } from './_lib/env.js';
 
 export default function handler(_req: IncomingMessage, res: ServerResponse) {
   const payload = {
     ok: true,
-    hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+    hasApiKey: Boolean(getGeminiApiKey()),
     liveProxy: false,
   };
 

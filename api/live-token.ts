@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { buildSystemInstruction } from './_lib/celestePrompt.js';
+import { getGeminiApiKey, MISSING_KEY_MESSAGE } from './_lib/env.js';
 
 type VercelRequest = IncomingMessage & {
   body?: unknown;
@@ -34,8 +35,9 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     return;
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    sendJson(res, 500, { error: 'Gemini API key is not configured on the server.' });
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    sendJson(res, 500, { error: MISSING_KEY_MESSAGE });
     return;
   }
 
@@ -44,7 +46,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     const language = typeof body.language === 'string' ? body.language : 'English';
 
     const ai = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
+      apiKey,
       httpOptions: {
         apiVersion: 'v1alpha',
         headers: {
