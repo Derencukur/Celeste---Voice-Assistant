@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { GoogleGenAI, Modality } from '@google/genai';
-import { buildSystemInstruction } from './_lib/celestePrompt.js';
+import {
+  buildSystemInstruction,
+  DEREN_CUSTOM_VOCABULARY,
+  resolveLanguageProfile,
+} from './_lib/celestePrompt.js';
 import { getGeminiApiKey, MISSING_KEY_MESSAGE } from './_lib/env.js';
 
 type VercelRequest = IncomingMessage & {
@@ -44,6 +48,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   try {
     const body = await readJsonBody(req);
     const language = typeof body.language === 'string' ? body.language : 'English';
+    const langProfile = resolveLanguageProfile(language);
 
     const ai = new GoogleGenAI({
       apiKey,
@@ -58,29 +63,46 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     const expireTime = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
 
-    const token = await ai.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime,
-        newSessionExpireTime,
-        liveConnectConstraints: {
-          model: 'gemini-3.8-live',
-          config: {
-            responseModalities: [Modality.AUDIO],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: 'Zephyr',
+    const createToken = (useRichTranscription: boolean) =>
+      ai.authTokens.create({
+        config: {
+          uses: 1,
+          expireTime,
+          newSessionExpireTime,
+          liveConnectConstraints: {
+            model: 'gemini-3.8-live',
+            config: {
+              responseModalities: [Modality.AUDIO],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: 'Zephyr',
+                  },
                 },
               },
+              inputAudioTranscription: useRichTranscription
+                ? {
+                    languageCodes: langProfile.bcp47,
+                    customVocabulary: DEREN_CUSTOM_VOCABULARY,
+                  }
+                : {},
+              outputAudioTranscription: useRichTranscription
+                ? {
+                    languageCodes: langProfile.bcp47,
+                  }
+                : {},
+              systemInstruction: buildSystemInstruction(language),
             },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: buildSystemInstruction(language),
           },
         },
-      },
-    });
+      });
+
+    let token;
+    try {
+      token = await createToken(true);
+    } catch {
+      token = await createToken(false);
+    }
 
     if (!token.name) {
       throw new Error('Failed to mint ephemeral Live API token.');

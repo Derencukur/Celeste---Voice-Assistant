@@ -77,7 +77,7 @@ export default function App() {
               </p>
 
               <h1 className="font-editorial text-4xl sm:text-5xl lg:text-[3.5rem] font-normal leading-[1.08] tracking-tight text-[#1C1917] text-balance">
-                Meet Deren Cukur, through{' '}
+                Meet Deren Çukur, through{' '}
                 <span className="italic">{DEREN_PROFILE.assistantName}</span>.
               </h1>
 

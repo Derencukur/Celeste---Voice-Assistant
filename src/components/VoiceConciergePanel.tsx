@@ -22,6 +22,20 @@ interface VoiceConciergePanelProps {
 
 const MAX_RECONNECT_ATTEMPTS = 3;
 
+function cleanTranscriptChunk(raw: string): string {
+  return raw
+    .replace(/<\s*(?:noise|silence|inaudible|crosstalk)\s*>/gi, '')
+    .replace(/\[\s*(?:noise|silence|inaudible|music)\s*\]/gi, '');
+}
+
+function joinTranscriptChunks(existing: string, incoming: string): string {
+  if (!incoming) return existing;
+  if (!existing) return incoming.trimStart();
+  const needsSentenceSpace =
+    /[.!?…]$/.test(existing) && /^[A-Za-zÀ-ÖØ-öø-ÿÇĞİÖŞÜçğıöşü]/.test(incoming);
+  return needsSentenceSpace ? `${existing} ${incoming}` : `${existing}${incoming}`;
+}
+
 export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   triggerStartSignal,
 }) => {
@@ -61,6 +75,8 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   const selectedLangRef = useRef<LanguageOption>(selectedLang);
   const animFrameRef = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+  const activeUserBubbleIdRef = useRef<string | null>(null);
+  const activeAssistantBubbleIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     selectedLangRef.current = selectedLang;
@@ -75,25 +91,45 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   }, [transcript]);
 
   const appendOrUpdateTranscript = useCallback(
-    (role: 'user' | 'assistant', chunk: string, isFinal: boolean) => {
+    (role: 'user' | 'assistant', rawChunk: string, isFinal: boolean) => {
+      const chunk = cleanTranscriptChunk(rawChunk);
+      const targetIdRef =
+        role === 'user' ? activeUserBubbleIdRef : activeAssistantBubbleIdRef;
+
       setTranscript((prev) => {
-        const finalizedOther = prev.map((item) =>
-          item.role !== role && item.streaming ? { ...item, streaming: false } : item
-        );
-        const last = finalizedOther[finalizedOther.length - 1];
-        if (last && last.role === role && last.streaming) {
-          const merged = `${last.text}${chunk}`;
-          if (!merged.trim()) return finalizedOther;
-          return [
-            ...finalizedOther.slice(0, -1),
-            { ...last, text: merged, streaming: !isFinal },
-          ];
+        const currentId = targetIdRef.current;
+        if (currentId) {
+          const idx = prev.findIndex((item) => item.id === currentId);
+          if (idx !== -1) {
+            const target = prev[idx];
+            const merged = joinTranscriptChunks(target.text, chunk);
+            const next = [...prev];
+            next[idx] = {
+              ...target,
+              text: merged,
+              streaming: !isFinal,
+            };
+            if (isFinal) {
+              targetIdRef.current = null;
+            }
+            return next;
+          }
+          targetIdRef.current = null;
         }
-        if (!chunk.trim()) return finalizedOther;
+
+        if (!chunk.trim()) {
+          return prev;
+        }
+
+        const newId = `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        if (!isFinal) {
+          targetIdRef.current = newId;
+        }
+
         return [
-          ...finalizedOther,
+          ...prev,
           {
-            id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: newId,
             role,
             text: chunk.trimStart(),
             streaming: !isFinal,
@@ -105,6 +141,8 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   );
 
   const finalizeStreamingEntries = useCallback(() => {
+    activeUserBubbleIdRef.current = null;
+    activeAssistantBubbleIdRef.current = null;
     setTranscript((prev) =>
       prev.map((item) => (item.streaming ? { ...item, streaming: false } : item))
     );
@@ -567,7 +605,7 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
       animFrameRef.current = requestAnimationFrame(monitorOutput);
 
       const source = inputCtx.createMediaStreamSource(stream);
-      const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+      const processor = inputCtx.createScriptProcessor(2048, 1, 1);
       processorRef.current = processor;
 
       processor.onaudioprocess = (event) => {
@@ -633,25 +671,59 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   };
 
   const handleLanguageSelect = (lang: LanguageOption) => {
+    const isSameLang = lang.code === selectedLangRef.current.code;
     setSelectedLang(lang);
     selectedLangRef.current = lang;
+
+    if (activeSessionRef.current && !isSameLang) {
+      stopPlaybackQueue();
+      finalizeStreamingEntries();
+      hasGreetedRef.current = false;
+      reconnectAttemptsRef.current = 0;
+      userRequestedStopRef.current = false;
+      setStatus('reconnecting');
+      void openLiveSocket();
+      return;
+    }
 
     if (
       activeSessionRef.current &&
       sessionReadyRef.current &&
       wsRef.current?.readyState === WebSocket.OPEN
     ) {
-      sendLiveText(
-        `Please switch to ${lang.label} now and briefly acknowledge in ${lang.label}.`
-      );
-    } else if (transcript.length === 1 && transcript[0].id.startsWith('welcome')) {
-      setTranscript([
-        {
-          id: `welcome-${lang.code}`,
-          role: 'assistant',
-          text: lang.welcomeLine,
-        },
-      ]);
+      finalizeStreamingEntries();
+      sendLiveText(lang.switchDirective);
+    } else if (!activeSessionRef.current) {
+      setTranscript((prev) => {
+        if (prev.length === 1 && prev[0].id.startsWith('welcome')) {
+          return [
+            {
+              id: `welcome-${lang.code}`,
+              role: 'assistant',
+              text: lang.welcomeLine,
+            },
+          ];
+        }
+        const last = prev[prev.length - 1];
+        if (last && last.id.startsWith('welcome')) {
+          return [
+            ...prev.slice(0, -1),
+            {
+              id: `welcome-${lang.code}-${Date.now()}`,
+              role: 'assistant',
+              text: lang.welcomeLine,
+            },
+          ];
+        }
+        return [
+          ...prev,
+          {
+            id: `welcome-${lang.code}-${Date.now()}`,
+            role: 'assistant',
+            text: lang.welcomeLine,
+          },
+        ];
+      });
     }
   };
 
@@ -738,10 +810,10 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs tracking-wide text-[#665F58]">
-              Multilingual Voice Concierge
+              {selectedLang.ui.kicker}
             </p>
             <h2 className="font-editorial text-2xl sm:text-3xl font-medium text-[#1C1917] tracking-tight">
-              Speak with {DEREN_PROFILE.assistantName}
+              {selectedLang.ui.heading}
             </h2>
           </div>
 
@@ -757,7 +829,7 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
                 }`}
               >
                 {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                <span>{isMuted ? 'Unmute' : 'Mute'}</span>
+                <span>{isMuted ? selectedLang.ui.unmute : selectedLang.ui.mute}</span>
               </button>
             )}
 
@@ -780,12 +852,14 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
               {isSessionLive ? (
                 <>
                   <PhoneOff className="w-4 h-4" />
-                  <span>End Voice</span>
+                  <span>{selectedLang.ui.endVoice}</span>
                 </>
               ) : (
                 <>
                   <Volume2 className="w-4 h-4" />
-                  <span>{isConnecting ? 'Connecting…' : 'Start Voice'}</span>
+                  <span>
+                    {isConnecting ? selectedLang.ui.connecting : selectedLang.ui.startVoice}
+                  </span>
                 </>
               )}
             </button>
@@ -825,6 +899,7 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
           outputLevel={outputLevel}
           assistantName={DEREN_PROFILE.assistantName}
           activeLanguageLabel={selectedLang.nativeName}
+          statusLabels={selectedLang.ui.statusText}
         />
 
         {errorMessage && (
@@ -847,7 +922,9 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
             }`}
           >
             <span className="text-[11px] text-[#665F58] mb-1">
-              {item.role === 'user' ? 'You' : DEREN_PROFILE.assistantName}
+              {item.role === 'user'
+                ? selectedLang.ui.youLabel
+                : DEREN_PROFILE.assistantName}
             </span>
             <p
               className={`max-w-[90%] text-sm leading-relaxed px-4 py-2.5 rounded-xl ${
@@ -866,7 +943,7 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
               {DEREN_PROFILE.assistantName}
             </span>
             <p className="text-sm text-[#665F58] bg-[#FAF7F2] border border-[#1C1917]/10 px-4 py-2.5 rounded-xl">
-              Composing reply…
+              {selectedLang.ui.composingReply}
             </p>
           </div>
         )}
@@ -902,10 +979,10 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
             onChange={(e) => setTextInput(e.target.value)}
             placeholder={
               isSessionLive
-                ? `Speak or type to ${DEREN_PROFILE.assistantName}…`
-                : `Ask ${DEREN_PROFILE.assistantName} in ${selectedLang.nativeName}…`
+                ? selectedLang.ui.inputPlaceholderLive
+                : selectedLang.ui.inputPlaceholderIdle
             }
-            aria-label="Ask Céleste a question"
+            aria-label={selectedLang.ui.inputPlaceholderIdle}
             className="flex-1 min-w-0 bg-[#FAF7F2] border border-[#1C1917]/15 rounded-lg px-4 py-2.5 text-sm text-[#1C1917] placeholder:text-[#665F58]/75 focus:outline-none focus:border-[#8C6D46]"
           />
           <button

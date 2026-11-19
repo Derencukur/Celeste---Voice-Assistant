@@ -5,7 +5,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
-import { buildSystemInstruction } from './api/_lib/celestePrompt.js';
+import {
+  buildSystemInstruction,
+  DEREN_CUSTOM_VOCABULARY,
+  resolveLanguageProfile,
+} from './api/_lib/celestePrompt.js';
 import { getGeminiApiKey, MISSING_KEY_MESSAGE } from './api/_lib/env.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -65,32 +69,50 @@ async function startServer() {
     try {
       const language =
         typeof req.body?.language === 'string' ? req.body.language : 'English';
+      const langProfile = resolveLanguageProfile(language);
       const expireTime = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
 
-      const token = await liveAiAlpha.authTokens.create({
-        config: {
-          uses: 1,
-          expireTime,
-          newSessionExpireTime,
-          liveConnectConstraints: {
-            model: 'gemini-3.8-live',
-            config: {
-              responseModalities: [Modality.AUDIO],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: {
-                    voiceName: 'Zephyr',
+      const createToken = (useRichTranscription: boolean) =>
+        liveAiAlpha.authTokens.create({
+          config: {
+            uses: 1,
+            expireTime,
+            newSessionExpireTime,
+            liveConnectConstraints: {
+              model: 'gemini-3.8-live',
+              config: {
+                responseModalities: [Modality.AUDIO],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: {
+                      voiceName: 'Zephyr',
+                    },
                   },
                 },
+                inputAudioTranscription: useRichTranscription
+                  ? {
+                      languageCodes: langProfile.bcp47,
+                      customVocabulary: DEREN_CUSTOM_VOCABULARY,
+                    }
+                  : {},
+                outputAudioTranscription: useRichTranscription
+                  ? {
+                      languageCodes: langProfile.bcp47,
+                    }
+                  : {},
+                systemInstruction: buildSystemInstruction(language),
               },
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
-              systemInstruction: buildSystemInstruction(language),
             },
           },
-        },
-      });
+        });
+
+      let token;
+      try {
+        token = await createToken(true);
+      } catch {
+        token = await createToken(false);
+      }
 
       if (!token.name) {
         throw new Error('Failed to mint ephemeral Live API token.');
@@ -230,7 +252,12 @@ async function startServer() {
       }
     });
 
-    const connectWithClient = async (client: GoogleGenAI) => {
+    const langProfile = resolveLanguageProfile(preferredLang);
+
+    const connectWithClient = async (
+      client: GoogleGenAI,
+      useRichTranscription: boolean
+    ) => {
       let opened = false;
       return await client.live.connect({
         model: 'gemini-3.8-live',
@@ -243,8 +270,17 @@ async function startServer() {
               },
             },
           },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
+          inputAudioTranscription: useRichTranscription
+            ? {
+                languageCodes: langProfile.bcp47,
+                customVocabulary: DEREN_CUSTOM_VOCABULARY,
+              }
+            : {},
+          outputAudioTranscription: useRichTranscription
+            ? {
+                languageCodes: langProfile.bcp47,
+              }
+            : {},
           systemInstruction: buildSystemInstruction(preferredLang),
         },
         callbacks: {
@@ -304,10 +340,15 @@ async function startServer() {
 
     try {
       try {
-        session = await connectWithClient(liveAiBeta);
-      } catch (betaErr) {
-        console.warn('v1beta live connect failed, retrying with v1alpha:', betaErr);
-        session = await connectWithClient(liveAiAlpha);
+        session = await connectWithClient(liveAiBeta, true);
+      } catch (richErr) {
+        console.warn('v1beta rich transcription failed, retrying minimal/v1alpha:', richErr);
+        try {
+          session = await connectWithClient(liveAiBeta, false);
+        } catch (betaErr) {
+          console.warn('v1beta live connect failed, retrying with v1alpha:', betaErr);
+          session = await connectWithClient(liveAiAlpha, false);
+        }
       }
 
       if (closed) {

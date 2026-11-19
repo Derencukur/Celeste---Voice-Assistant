@@ -1,4 +1,5 @@
 import React from 'react';
+import type { VoiceUiStrings } from '../data/derenProfile';
 
 export type VoiceStatus =
   | 'idle'
@@ -15,6 +16,7 @@ interface VoiceOrbVisualizerProps {
   outputLevel: number;
   assistantName: string;
   activeLanguageLabel: string;
+  statusLabels: VoiceUiStrings['statusText'];
 }
 
 const BAR_COUNT = 24;
@@ -25,6 +27,7 @@ export const VoiceOrbVisualizer: React.FC<VoiceOrbVisualizerProps> = ({
   outputLevel,
   assistantName,
   activeLanguageLabel,
+  statusLabels,
 }) => {
   const activeLevel =
     status === 'speaking'
@@ -34,16 +37,6 @@ export const VoiceOrbVisualizer: React.FC<VoiceOrbVisualizerProps> = ({
         : status === 'connecting' || status === 'reconnecting'
           ? 0.14
           : 0.04;
-
-  const statusText: Record<VoiceStatus, string> = {
-    idle: 'Ready for conversation',
-    connecting: 'Connecting to live voice…',
-    reconnecting: 'Reconnecting live voice…',
-    listening: 'Listening to you',
-    speaking: `${assistantName} is speaking`,
-    muted: 'Microphone muted',
-    error: 'Connection interrupted',
-  };
 
   return (
     <div className="flex items-center justify-between gap-4 py-4 px-5 bg-[#FAF7F2] border border-[#1C1917]/10 rounded-xl">
@@ -72,7 +65,7 @@ export const VoiceOrbVisualizer: React.FC<VoiceOrbVisualizerProps> = ({
               {activeLanguageLabel}
             </span>
           </div>
-          <p className="text-xs text-[#665F58] truncate">{statusText[status]}</p>
+          <p className="text-xs text-[#665F58] truncate">{statusLabels[status]}</p>
         </div>
       </div>
 

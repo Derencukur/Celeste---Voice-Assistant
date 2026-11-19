@@ -17,6 +17,22 @@ export function downsampleBuffer(
   const ratio = inputSampleRate / outputSampleRate;
   const newLength = Math.max(1, Math.round(samples.length / ratio));
   const result = new Float32Array(newLength);
+
+  if (ratio > 1) {
+    for (let i = 0; i < newLength; i++) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(samples.length, Math.ceil((i + 1) * ratio));
+      let sum = 0;
+      let count = 0;
+      for (let j = start; j < end; j++) {
+        sum += samples[j];
+        count++;
+      }
+      result[i] = count > 0 ? sum / count : 0;
+    }
+    return result;
+  }
+
   for (let i = 0; i < newLength; i++) {
     const pos = i * ratio;
     const idx = Math.floor(pos);
