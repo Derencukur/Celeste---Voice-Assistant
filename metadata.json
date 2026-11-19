@@ -1,0 +1,6 @@
+{
+  "name": "Céleste — Deren Cukur Voice Concierge",
+  "description": "Minimalistic multilingual voice concierge for Deren Cukur, speaking English, Turkish, French, Spanish, Chinese, Korean, and Portuguese.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
