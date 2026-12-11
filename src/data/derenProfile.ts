@@ -306,79 +306,125 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   },
 ];
 
+export type CvLanguage = 'en' | 'fr';
+
 export const DEREN_PROFILE = {
   fullName: 'Deren Çukur',
   assistantName: 'Céleste',
-  headline: 'Communications · Public Relations · Brand Content',
+  headline: 'Marketing · Communication · Media',
   location: 'Levallois-Perret, Paris',
   phone: '+33 7 87 46 33 81',
   email: 'cukur.deren@gmail.com',
   alternance: '1 week at school / 2 weeks in company',
-  cvPdfPath: '/assets/aistudio/Deren_cv_kas_m_pdf_a212ac3e.pdf',
+  cvPdfs: {
+    en: {
+      code: 'en' as CvLanguage,
+      label: 'English CV',
+      subtitle: 'Version 11.2026 · English',
+      path: '/assets/aistudio/Deren_Cukur_CV_11.2026_english_ecd24ba8.pdf',
+      downloadName: 'Deren_Cukur_CV_11.2026_English.pdf',
+    },
+    fr: {
+      code: 'fr' as CvLanguage,
+      label: 'French CV',
+      subtitle: 'Version 11.2026 · Français',
+      path: '/assets/aistudio/Deren_Cukur_CV_11.2026_french_dfb675bb.pdf',
+      downloadName: 'Deren_Cukur_CV_11.2026_French.pdf',
+    },
+  },
   profileSummary:
-    'Master’s student in Communication & Media Strategy at Sup de Pub Paris. Seeking an alternance in communications, public relations or brand content, particularly in international environments. Bringing strong writing, research, organisational and intercultural communication skills.',
+    'Multilingual and multicultural Master’s student with a background in literature, cultural studies and international business. Having published online fiction that attracted several thousand readers, I am currently writing my first novel. Combining creativity, analytical thinking and an international perspective, my career interests focus on publishing, media, digital, advertising, creative industries and retail, while remaining open to corporate opportunities.',
   experiences: [
     {
       index: '01.',
-      organization: 'TÜSİAD',
-      location: 'Brussels, Belgium',
-      period: '2025',
-      role: 'Research Intern · Part time',
+      organization: 'Çukur & Partners Law Firm',
+      location: 'Turkey · Remote, part time',
+      period: '2023–2025',
+      role: 'Marketing & International Business Development Assistant',
       highlights: [
-        'Researched EU institutions, public policy and international organisations.',
-        'Produced reports on policy seminars, conferences and expert discussions.',
-        'Supported research and analysis for institutional and policy projects.',
+        'Conducted market research and gathered information on potential international clients.',
+        'Supported client presentations, website content updates and international legal events.',
       ],
     },
     {
       index: '02.',
-      organization: 'Çukur & Partners',
-      location: 'Turkey',
+      organization: 'Çukur & Partners Law Firm',
+      location: 'Turkey · Remote, part time',
       period: '2023–2026',
-      role: 'HR, Academy and CSR Assistant · Part time, remote',
+      role: 'HR, Academy & CSR Assistant',
       highlights: [
-        'Prepared HR documents, onboarding materials and employee records; supported internal communications.',
-        'Coordinated candidate communications, interviews and recruitment postings.',
-        'Organised mentoring, training and workshops for scholarship and career programmes.',
-        'Supported CSR, diversity and gender equality initiatives.',
+        'Supported candidate correspondence, interview scheduling, LinkedIn job postings and onboarding.',
+        'Assisted with mentoring, scholarships, training sessions and workshops for law students and young lawyers.',
+        'Prepared internal communications and supported CSR materials on diversity and gender equality.',
+      ],
+    },
+    {
+      index: '03.',
+      organization: 'TÜSİAD – Turkish Industry and Business Association',
+      location: 'Brussels · Part time',
+      period: '2025',
+      role: 'Research Intern',
+      highlights: [
+        'Researched EU institutions, policy topics and international organisations.',
+        'Attended seminars and conferences and wrote reports summarising key discussions.',
       ],
     },
   ],
   education: [
     {
       index: '01.',
-      institution: 'Sup de Pub',
+      institution: 'Sup de Pub, Paris',
       location: 'Paris',
       period: '2026–Present',
-      degree: 'Master’s programme in Communication & Media Strategy (taught in English)',
+      degree: 'Master’s in Communication & Media Strategy · English-taught',
+      detail:
+        'Current coursework: Brand Audit & Strategy, Budget Management, Contemporary Advertising Culture, Earned Media, Mass Media & Digital Media, Understanding Audiences & Trends.',
     },
     {
       index: '02.',
+      institution: 'ESCP Business School',
+      location: 'Paris',
+      period: '2025–2026',
+      degree: 'Certificate in People & International Organisations Management',
+      detail:
+        'One-year, 120-hour programme covering Cross-Cultural Management, International Business Development, Strategy and Human Resource Management in International Organisations.',
+    },
+    {
+      index: '03.',
       institution: 'Université de Lille',
       location: 'Lille',
       period: '2022–2026',
-      degree: 'Bachelor’s degree in English Language, Literature and Civilisation, awarded July 2026',
+      degree: 'BA in English Language, Literature & Civilisation (LLCER) · Awarded July 2026',
+      detail:
+        'Literature, translation, comparative analysis, civilisation and World Englishes, exploring cultural perspectives, written and spoken expression, and critical thinking.',
     },
   ],
   additionalTraining: [
     {
-      institution: 'ESCP Business School',
-      period: '2025–2026',
-      program: 'People and International Organizations Management',
+      institution: 'University of Cambridge – ICE',
+      period: '2023–2024',
+      program:
+        'Blogging and Writing for Online Audiences · Creative Writing Made Easy · Introduction to Fantasy Writing · Introduction to Writing for Children',
     },
     {
-      institution: 'University of Cambridge, ICE',
-      period: '2023–2024',
-      program: 'Blogging and Writing for Online Audiences; creative writing courses',
+      institution: 'Queen Mary University of London',
+      period: 'July 2023',
+      program: 'Summer School · Taylor Swift in Literature',
     },
   ],
   skills: [
-    'Writing and synthesis',
-    'Desk research',
-    'Internal communication',
-    'Programme and event coordination',
-    'Cross cultural communication',
+    'Market research',
+    'Audience analysis',
+    'Content writing',
+    'Storytelling',
+    'Translation',
+    'Digital marketing support',
+    'Internal communications',
+    'Stakeholder communication',
+    'Event coordination',
     'CSR',
+    'Microsoft Office',
+    'LinkedIn',
   ],
   derenLanguages: [
     { language: 'Turkish', level: 'Native' },
@@ -394,9 +440,14 @@ export const DEREN_PROFILE = {
       period: '2019–2020',
     },
     {
+      organization: 'UNESCO Aeneas Cultural Project',
+      detail: 'Rome',
+      period: '2018–2019',
+    },
+    {
       organization: 'Interact Club',
       detail: 'President',
-      period: '2016–2018',
+      period: '',
     },
   ],
 };

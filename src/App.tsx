@@ -2,11 +2,17 @@ import { useState } from 'react';
 import { ArrowUpRight, Mail, Mic, Phone } from 'lucide-react';
 import { CvModal } from './components/CvModal';
 import { VoiceConciergePanel } from './components/VoiceConciergePanel';
-import { DEREN_PROFILE } from './data/derenProfile';
+import { DEREN_PROFILE, type CvLanguage } from './data/derenProfile';
 
 export default function App() {
   const [cvModalOpen, setCvModalOpen] = useState(false);
+  const [cvInitialLang, setCvInitialLang] = useState<CvLanguage | null>(null);
   const [startSignal, setStartSignal] = useState(0);
+
+  const openCvModal = (lang: CvLanguage | null = null) => {
+    setCvInitialLang(lang);
+    setCvModalOpen(true);
+  };
 
   const handleHeroSpeakClick = () => {
     setStartSignal((n) => n + 1);
@@ -58,7 +64,7 @@ export default function App() {
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={() => setCvModalOpen(true)}
+              onClick={() => openCvModal(null)}
               className="px-5 py-2.5 text-xs font-medium bg-[#1C1917] text-[#FAF7F2] rounded-lg hover:bg-[#332E2A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1917]"
             >
               View CV PDF
@@ -150,7 +156,7 @@ export default function App() {
           <div>
             <p className="text-xs text-[#665F58] mb-1.5">Academic Focus</p>
             <p className="font-editorial text-xl sm:text-2xl text-[#1C1917]">
-              Communication &amp; Media · Paris
+              Marketing &amp; Media · Paris
             </p>
           </div>
           <div>
@@ -229,7 +235,12 @@ export default function App() {
                         {edu.location} · {edu.period}
                       </p>
                     </div>
-                    <p className="text-[15px] leading-relaxed text-[#665F58]">{edu.degree}</p>
+                    <p className="text-[15px] font-medium text-[#1C1917]/85">{edu.degree}</p>
+                    {edu.detail && (
+                      <p className="text-sm leading-relaxed text-[#665F58] mt-1.5">
+                        {edu.detail}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>
@@ -300,13 +311,15 @@ export default function App() {
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-xs tracking-wide text-[#8C6D46]">Volunteering</h3>
+                <h3 className="text-xs tracking-wide text-[#8C6D46]">
+                  International &amp; Leadership
+                </h3>
                 <ul className="space-y-4 text-sm">
                   {DEREN_PROFILE.volunteering.map((vol) => (
                     <li key={vol.organization} className="pb-3 border-b border-[#1C1917]/10">
                       <p className="font-medium text-[#1C1917]">{vol.organization}</p>
                       <p className="text-xs text-[#665F58] tabular-nums mt-0.5">
-                        {vol.detail} · {vol.period}
+                        {vol.period ? `${vol.detail} · ${vol.period}` : vol.detail}
                       </p>
                     </li>
                   ))}
@@ -346,16 +359,27 @@ export default function App() {
             </a>
             <button
               type="button"
-              onClick={() => setCvModalOpen(true)}
+              onClick={() => openCvModal('en')}
               className="text-[#1C1917] underline underline-offset-4 hover:text-[#8C6D46] transition-colors"
             >
-              Curriculum Vitae (PDF)
+              English CV (PDF)
+            </button>
+            <button
+              type="button"
+              onClick={() => openCvModal('fr')}
+              className="text-[#1C1917] underline underline-offset-4 hover:text-[#8C6D46] transition-colors"
+            >
+              French CV (PDF)
             </button>
           </div>
         </div>
       </footer>
 
-      <CvModal open={cvModalOpen} onClose={() => setCvModalOpen(false)} />
+      <CvModal
+        open={cvModalOpen}
+        initialLanguage={cvInitialLang}
+        onClose={() => setCvModalOpen(false)}
+      />
     </div>
   );
 }
