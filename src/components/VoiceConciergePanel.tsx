@@ -36,6 +36,18 @@ function joinTranscriptChunks(existing: string, incoming: string): string {
   return needsSentenceSpace ? `${existing} ${incoming}` : `${existing}${incoming}`;
 }
 
+async function readJsonSafe<T>(res: Response): Promise<T | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    return null;
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
   triggerStartSignal,
 }) => {
@@ -345,18 +357,18 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
           cache: 'no-store',
         });
         if (healthRes.ok) {
-          const health = (await healthRes.json()) as {
+          const health = await readJsonSafe<{
             liveProxy?: boolean;
             hasApiKey?: boolean;
-          };
-          if (health.hasApiKey === false) {
+          }>(healthRes);
+          if (health && health.hasApiKey === false) {
             setErrorMessage(
-              'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Vercel Project Settings → Environment Variables and redeploy.'
+              'Gemini API key is not configured on the server. Add GEMINI_API_KEY in your hosting Environment Variables (Vercel or Netlify) and redeploy.'
             );
             cleanupSession('error');
             return;
           }
-          useProxy = Boolean(health.liveProxy);
+          useProxy = Boolean(health?.liveProxy);
         }
       } catch {
         useProxy = false;
@@ -380,11 +392,16 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ language: selectedLangRef.current.label }),
         });
-        const tokenData = (await tokenRes.json()) as {
+        const tokenData = await readJsonSafe<{
           token?: string;
           model?: string;
           error?: string;
-        };
+        }>(tokenRes);
+        if (!tokenData) {
+          throw new Error(
+            'Voice backend (/api/live-token) is unavailable on static hosting. Deploy via Netlify or Vercel with GEMINI_API_KEY configured.'
+          );
+        }
         if (!tokenRes.ok || !tokenData.token) {
           throw new Error(tokenData.error || 'Could not initialize voice session.');
         }
@@ -773,7 +790,12 @@ export const VoiceConciergePanel: React.FC<VoiceConciergePanelProps> = ({
         }),
       });
 
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const data = await readJsonSafe<{ reply?: string; error?: string }>(res);
+      if (!data) {
+        throw new Error(
+          'Assistant API (/api/chat) is unavailable on static hosting. Deploy via Netlify or Vercel with GEMINI_API_KEY configured.'
+        );
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Unable to reach Céleste.');
       }
